@@ -1,0 +1,25 @@
+
+export interface TerceroRequest {
+    id_tipo_persona: number,
+    id_tipo_documento: number,
+    numero_documento: string,
+    dv: string,
+    primer_nombre: string,
+    segundo_nombre: string,
+    primer_apellido: string,
+    segundo_apellido: string,
+    razon_social: string,
+    representante_legal: string,
+    id_genero: number,
+    telefono: string,
+    telefono_2: string,
+    email: string,
+    pagina_web: string,
+    direccion: string,
+    id_pais: number,
+    id_departamento: number,
+    id_ciudad: number,
+    id_zona: number,
+    estado: boolean,
+    clase_tercero: JSON
+}

@@ -24,7 +24,9 @@ export interface EmpresaRequest {
     id_tipo_doc_representante: number,
     numero_documento: string,
     representante_legal: string,
-    is_active: boolean
+    is_active: boolean,
+    ia_endpoint?: string,
+    ia_token?: string
 }
 
 export interface SedeRequest {
@@ -44,5 +46,28 @@ export interface SedeRequest {
     pagina_web: string,
     responsable: string,
     cargo_responsable: string,
+    geolocalizacion_lat?: number,
+    geolocalizacion_lon?: number,
     estado: boolean
+}
+
+export interface SedeResponseFull extends SedeRequest {
+    id: number,
+    imagen_url?: string,
+}
+
+// ─── Horario de atención por sede ────────────────────────────────────────
+
+export interface SedeHorarioRequest {
+    abierto: boolean,
+    hora_apertura?: string | null,
+    hora_cierre?: string | null,
+}
+
+export interface SedeHorarioResponse {
+    id: number,
+    dia_semana: number,
+    abierto: boolean,
+    hora_apertura?: string | null,
+    hora_cierre?: string | null,
 }

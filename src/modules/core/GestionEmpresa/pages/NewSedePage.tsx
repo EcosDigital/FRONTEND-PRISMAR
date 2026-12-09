@@ -17,7 +17,9 @@ import {
   RegisterSedeApi,
   SedeByIDApi,
   UpdateSedeApi,
+  UploadSedeImagenApi,
 } from "../api";
+import SedeHorariosPanel from "../components/SedeHorariosPanel";
 
 const NewSedePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -209,6 +211,15 @@ const NewSedePage: React.FC = () => {
               cols: 2,
               columns: [
                 {
+                  type: "image",
+                  name: "imagen_url",
+                  label: "Imagen / logo de la sede",
+                  maxSize: 5,
+                  acceptedFormats: ["image/png", "image/jpeg", "image/jpg"],
+                  showPreview: true,
+                  helpText: "JPG o PNG, máx. 5MB",
+                },
+                {
                   type: "switch",
                   name: "estado",
                   label: "Estado",
@@ -219,15 +230,51 @@ const NewSedePage: React.FC = () => {
             },
           ],
         },
+        {
+          id: "ubicacion",
+          label: "Ubicación",
+          description: "Coordenadas de la sede para mostrarla en el mapa",
+          rows: [
+            {
+              cols: 2,
+              columns: [
+                {
+                  type: "number",
+                  name: "geolocalizacion_lat",
+                  label: "Latitud",
+                  placeholder: "6.2442",
+                  step: 0.0000001,
+                },
+                {
+                  type: "number",
+                  name: "geolocalizacion_lon",
+                  label: "Longitud",
+                  placeholder: "-75.5812",
+                  step: 0.0000001,
+                },
+              ],
+            },
+          ],
+        },
+        {
+          id: "horarios",
+          label: "Horarios",
+          description: "Días y horas de atención. Cada día se guarda por separado.",
+          rows: [],
+          customContent: <SedeHorariosPanel idSede={id ? parseInt(id) : undefined} />,
+        },
       ],
     }),
-    [empresas, tipoSedes, paises, departamentos, municipios, zonRural],
+    [empresas, tipoSedes, paises, departamentos, municipios, zonRural, id],
   );
 
   const formHandlers = useMemo(
     () => ({
       onSubmit: async (data: any, isEditMode: boolean) => {
-        // Validaciones generales
+        // La imagen no viaja en el payload de la sede — el backend la maneja
+        // por un endpoint dedicado, así que se saca y se sube aparte.
+        const imagenSeleccionada =
+          data.imagen_url instanceof File ? data.imagen_url : null;
 
         try {
           const payload = {
@@ -239,11 +286,28 @@ const NewSedePage: React.FC = () => {
             telefono_2: String(data.telefono_2),
             fax: String(data.fax)
           }
+          delete (payload as any).imagen_url;
+
+          let sedeId: number;
 
           if (isEditMode && id) {
-            await UpdateSedeApi(parseInt(id), payload);
+            sedeId = parseInt(id);
+            await UpdateSedeApi(sedeId, payload);
           } else {
-            await RegisterSedeApi(payload);
+            const res = await RegisterSedeApi(payload);
+            sedeId = res.id;
+          }
+
+          if (imagenSeleccionada) {
+            try {
+              await UploadSedeImagenApi(sedeId, imagenSeleccionada);
+            } catch {
+              showToast(
+                "error",
+                "Sede guardada",
+                "No se pudo subir la imagen, intenta subirla de nuevo editando la sede",
+              );
+            }
           }
         } catch (error: any) {
           // Capturar error del backend

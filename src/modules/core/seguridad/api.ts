@@ -1,7 +1,7 @@
 import api from "../../../services/axios";
 import apiProv from "../../../services/prov";
 
-import { RolConfigRequest, RolRequest, UserRequest, UserUpdateRequest } from "./types";
+import { RolConfigRequest, RolRequest, UpdateConfigRolRequest, UserRequest, UserUpdateRequest } from "./types";
 
 export const RolesRecentsApi = async () => {
     const res = await api.get("/core/roles/")
@@ -57,7 +57,20 @@ export const GetSubByFuncionApi = async (codigo: string, id_funcion: number) => 
     return res
 }
 
+
+//CONFIGURACION ROLES Y PERMISOS
+export const GetConfigRolApi = async (idRol: number) => {
+    const res = await api.get(`/core/roles/config/${idRol}`)
+    return res
+}
+
+
 export const RegisterConfigRolApi = async (data: RolConfigRequest) => {
     const res = await api.post("/core/roles/config", data)
+    return res
+}
+
+export const UpdateConfigRolApi = async (idRol: number, data: UpdateConfigRolRequest) => {
+    const res = await api.put(`/core/roles/config/${idRol}`, data)
     return res
 }

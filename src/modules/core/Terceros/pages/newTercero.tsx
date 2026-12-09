@@ -466,16 +466,16 @@ const NewTerceroPage: React.FC = () => {
       onSubmit: async (data: any, isEditMode: boolean) => {
         // Transformar datos del frontend al formato TerceroRequest
         const payload: TerceroRequest = {
-          id_tipo_persona: data.id_tipo_persona,
-          id_tipo_documento: data.id_tipo_documento,
-          numero_documento: String(data.numero_documento || ""), // Ya viene con el nombre correcto
+          id_tipo_persona: Number(data.id_tipo_persona),
+          id_tipo_documento: Number(data.id_tipo_documento),
+          numero_documento: String(data.numero_documento ?? "").trim(), // Ya viene con el nombre correcto
           dv: data.dv !== null && data.dv !== undefined ? String(data.dv) : "0",
           primer_nombre: data.primer_nombre || "",
           segundo_nombre: data.segundo_nombre || "",
           primer_apellido: data.primer_apellido || "",
           segundo_apellido: data.segundo_apellido || "",
           razon_social: data.razon_social || "",
-          id_genero: data.id_genero,
+          id_genero: Number(data.id_genero),
           representante_legal: data.representante_legal || "",
           telefono: String(data.telefono || ""),
           telefono_2: data.telefono_2 ? String(data.telefono_2) : "",
@@ -483,10 +483,10 @@ const NewTerceroPage: React.FC = () => {
           pagina_web: data.pagina_web || "",
           direccion: data.direccion || "",
           id_pais: 1, // Valor por defecto (Colombia)
-          id_departamento: data.id_departamento,
-          id_ciudad: data.id_ciudad, // id_municipio → id_ciudad (cambio de nombre)
-          id_zona: data.id_zona, // id_zona_rural → id_zona (cambio de nombre)
-          estado: data.estado, // is_active → estado (cambio de nombre)
+          id_departamento: Number(data.id_departamento),
+          id_ciudad: Number(data.id_ciudad), // id_municipio → id_ciudad (cambio de nombre)
+          id_zona: Number(data.id_zona), // id_zona_rural → id_zona (cambio de nombre)
+          estado: Boolean(data.estado), // is_active → estado (cambio de nombre)
           clase_tercero: data.clases || [], // clases → clase_tercero
         };
 

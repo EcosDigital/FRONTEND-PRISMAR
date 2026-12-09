@@ -2,14 +2,14 @@ import { useEffect, useState } from "react";
 import { PlusIcon, PencilIcon } from "@heroicons/react/24/outline";
 import { motion } from "framer-motion";
 
-import Toast, { useToast } from "../../../../shared/components/common/toast";
+import Toast, { useToast } from "../../../../shared/components/common/toast.tsx";
 import { useNavigate } from "react-router-dom";
 import { TercerosRecentsApi } from "../api";
-import UnifiedSearch, { SearchConfig, SearchPayload } from "../../../../shared/components/common/searhDynamics";
+import UnifiedSearch, { SearchConfig, SearchPayload } from "../../../../shared/components/common/searhDynamics.tsx";
 import { searchGeneralApi } from "../../search/search.api";
-import DataTable, { TableAction, TableColumn } from "../../../../shared/components/common/dataTable";
-import PageHeader from "../../../../shared/components/common/pageHeader";
-import Card from "../../../../shared/components/ui/Card";
+import DataTable, { TableAction, TableColumn } from "../../../../shared/components/common/dataTable.tsx";
+import PageHeader from "../../../../shared/components/common/pageHeader.tsx";
+import Card from "../../../../shared/components/ui/Card.tsx";
 
 interface Tercero {
   id: number;
@@ -32,8 +32,6 @@ const TercerosPage: React.FC = () => {
     try {
       setIsLoading(true);
       const res = await TercerosRecentsApi();
-      console.log(res.data);
-      
       setTercero(res.data);
     } catch (error) {
       throw error;

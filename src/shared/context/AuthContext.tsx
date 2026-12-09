@@ -1,5 +1,6 @@
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 import { signinApi, AccessApi, verifyTokenApi, logoutApi } from "../../modules/core/auth/api";
+import { darDeBajaDispositivoPush } from "../../modules/core/notificaciones/push";
 
 interface User {
   id: number;
@@ -66,6 +67,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const logout = async () => {
     setLoading(true);
     try {
+      // antes de cerrar la sesión: la baja necesita la sesión activa
+      await darDeBajaDispositivoPush();
       await logoutApi();
       setUser(null);
       setTokenTemporal(null);

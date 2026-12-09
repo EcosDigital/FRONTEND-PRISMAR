@@ -1,16 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ChevronRightIcon } from '@heroicons/react/24/outline';
-import { useTheme } from '../../context/ThemeContext';
+import { ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { useModule } from '../../context/ModuleContext';
-import { getThemeClasses } from '../../utils/themes';
-import Logo from '../ui/Logo';
 
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
   currentPath: string;
   onNavigate: (path: string) => void;
+  mobileOpen?: boolean;
+  onMobileClose?: () => void;
 }
 
 export interface SidebarItem {
@@ -21,35 +20,28 @@ export interface SidebarItem {
   children?: SidebarItem[];
 }
 
-const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onNavigate }) => {
-  const { theme } = useTheme();
+const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onNavigate, mobileOpen = false, onMobileClose }) => {
   const { opcionesMenu, moduloActivo, loading } = useModule();
-  const themeClasses = getThemeClasses(theme);
   const [expandedItems, setExpandedItems] = useState<number[]>([]);
   const [isMobile, setIsMobile] = useState(false);
   const [isCollapsedState, setIsCollapsedState] = useState(collapsed);
 
   useEffect(() => {
-    const checkMobile = () => {
-      const mobile = window.innerWidth < 768;
-      setIsMobile(mobile);
-      if (mobile) {
-        setIsCollapsedState(true);
-      } else {
-        setIsCollapsedState(collapsed);
-      }
-    };
-    
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
-  }, [collapsed]);
+  }, []);
 
   useEffect(() => {
     if (!isMobile) {
       setIsCollapsedState(collapsed);
     }
   }, [collapsed, isMobile]);
+
+  // En móvil el sidebar es un drawer a ancho completo: nunca queda en el
+  // estado "colapsado a íconos" que sí aplica en tablet/desktop.
+  const collapsedVisual = !isMobile && isCollapsedState;
 
   useEffect(() => {
     const style = document.createElement('style');
@@ -120,28 +112,27 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
   };
 
   const handleToggle = () => {
-    if (!isMobile) {
-      onToggle();
+    if (isMobile) {
+      onMobileClose?.();
     } else {
-      setIsCollapsedState(!isCollapsedState);
+      onToggle();
     }
   };
 
   const handleItemClick = (item: SidebarItem, level: number = 0) => {
     const hasChildren = item.children && item.children.length > 0;
-    const hasPath = item.path && item.path.trim() !== '';
-    
+
     // Si tiene children, siempre expandir/colapsar
     if (hasChildren) {
       toggleExpanded(item.id, level);
       return;
     }
-    
+
     // Si NO tiene children y tiene path, navegar
-    if (hasPath) {
+    if (item.path && item.path.trim() !== '') {
       onNavigate(item.path);
-      if (isMobile && !isCollapsedState) {
-        setIsCollapsedState(true);
+      if (isMobile) {
+        onMobileClose?.();
       }
     }
   };
@@ -169,19 +160,12 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
     const baseLeftPosition = level === 0 ? 0 : level === 1 ? 28 : 48;
     
     // Colores para las líneas según el tema
-    const lineColors = theme === 'warm' 
-      ? {
-          vertical: 'border-orange-300/60 dark:border-orange-600/40',
-          horizontal: 'border-orange-300/60 dark:border-orange-600/40',
-          glow: 'shadow-orange-400/20 dark:shadow-orange-500/30',
-          dot: 'bg-orange-500'
-        }
-      : {
-          vertical: 'border-gray-300 dark:border-gray-600',
-          horizontal: 'border-gray-300 dark:border-gray-600',
-          glow: 'shadow-gray-400/20 dark:shadow-gray-500/30',
-          dot: 'bg-blue-500'
-        };
+    const lineColors = {
+      vertical: 'border-gray-300 dark:border-gray-600',
+      horizontal: 'border-gray-300 dark:border-gray-600',
+      glow: 'shadow-gray-400/20 dark:shadow-gray-500/30',
+      dot: 'bg-brand-blue'
+    };
 
     return (
       <motion.div
@@ -251,9 +235,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
                 height: isActive ? '10px' : '8px',
                 zIndex: 2,
                 ...(isActive && {
-                  boxShadow: theme === 'warm' 
-                    ? '0 4px 12px rgba(251, 146, 60, 0.5)' 
-                    : '0 4px 12px rgba(59, 130, 246, 0.5)'
+                  boxShadow: '0 4px 12px rgba(59, 130, 246, 0.5)'
                 })
               }}
               whileHover={{ scale: 1.3 }}
@@ -287,8 +269,8 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
           className={`
             w-full flex items-center gap-3 rounded-lg transition-all duration-200 relative group
             ${itemStyles}
-            ${isActive 
-              ? `bg-gradient-to-r ${themeClasses.primary} text-white shadow-lg font-medium`
+            ${isActive
+              ? 'bg-gradient-to-r from-brand-blue to-brand-violet text-white shadow-lg shadow-brand-blue/25 font-medium'
               : 'text-gray-700 dark:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-gray-700/50'
             }
             ${level === 0 ? 'font-semibold' : ''}
@@ -299,9 +281,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
           {/* Barra lateral indicadora para items activos de nivel 0 */}
           {level === 0 && isActive && (
             <motion.div
-              className={`absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 rounded-r-full ${
-                theme === 'warm' ? 'bg-orange-600' : 'bg-blue-600'
-              }`}
+              className="absolute left-0 top-1/2 -translate-y-1/2 w-1 h-8 rounded-r-full bg-gradient-to-b from-brand-blue to-brand-violet"
               layoutId="activeIndicator"
               initial={{ scaleY: 0 }}
               animate={{ scaleY: 1 }}
@@ -319,7 +299,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
           
           {/* Título y chevron */}
           <AnimatePresence>
-            {!isCollapsedState && (
+            {!collapsedVisual && (
               <motion.div
                 className="flex items-center justify-between flex-1 overflow-hidden"
                 initial={{ opacity: 0, width: 0 }}
@@ -349,11 +329,9 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
           </AnimatePresence>
 
           {/* Indicador para sidebar colapsado */}
-          {isCollapsedState && isActive && (
+          {collapsedVisual && isActive && (
             <motion.div
-              className={`absolute right-0 top-1/2 -translate-y-1/2 w-1 h-10 rounded-l-full ${
-                theme === 'warm' ? 'bg-orange-500' : 'bg-blue-500'
-              }`}
+              className="absolute right-0 top-1/2 -translate-y-1/2 w-1 h-10 rounded-l-full bg-gradient-to-b from-brand-blue to-brand-violet"
               layoutId="collapsedIndicator"
             />
           )}
@@ -361,7 +339,7 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
 
         {/* Children recursivos con mejor espaciado */}
         <AnimatePresence>
-          {hasChildren && isExpanded && !isCollapsedState && (
+          {hasChildren && isExpanded && !collapsedVisual && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
@@ -388,94 +366,50 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
   return (
     <>
       <motion.aside
-        className={`
-          fixed top-0 left-0 h-screen flex flex-col shadow-2xl border-r z-40
-          ${theme === 'warm'
-            ? 'bg-gradient-to-b from-white via-orange-50/30 to-white dark:from-gray-800 dark:via-orange-900/10 dark:to-gray-800 border-gray-200/40 dark:border-gray-700/40'
-            : 'bg-white dark:bg-gray-800 border-gray-200/50 dark:border-gray-700/50'
-          }
-        `}
-        animate={{ width: isCollapsedState ? '5rem' : '17.5rem' }}
+        className={`fixed top-16 left-0 h-[calc(100vh-4rem)] flex flex-col shadow-xl border-r z-40 bg-white dark:bg-gray-800 border-gray-200/60 dark:border-gray-700/50 transition-transform duration-300 ease-in-out ${
+          isMobile ? (mobileOpen ? 'translate-x-0' : '-translate-x-full') : 'translate-x-0'
+        }`}
+        animate={{ width: isMobile ? '13.5rem' : (isCollapsedState ? '5rem' : '13.5rem') }}
         transition={{ duration: 0.3, ease: 'easeInOut' }}
       >
-        {/* Header */}
-        <div className="p-3 border-b border-gray-200/30 dark:border-gray-700/30 flex-shrink-0 relative z-10">
-          <div className="flex items-center justify-between">
-            <AnimatePresence>
-              {!isCollapsedState && (
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <Logo showText={true} />
-                </motion.div>
-              )}
-            </AnimatePresence>
-
-            {isCollapsedState && (
-              <div className="flex justify-center w-full">
-                <Logo showText={false} />
-              </div>
-            )}
-          </div>
-
-          {/* Botón toggle */}
-          <motion.button
-            onClick={handleToggle}
-            className={`
-              absolute -right-3 top-5 rounded-full p-1 shadow-lg hover:shadow-xl z-50 transition-all duration-200
-              ${theme === 'warm'
-                ? 'bg-gradient-to-br from-orange-100 to-yellow-100 dark:from-orange-900/30 dark:to-yellow-900/20 border border-orange-300/50 dark:border-orange-700/40 hover:from-orange-200 hover:to-yellow-200 dark:hover:from-orange-900/50 dark:hover:to-yellow-900/30'
-                : 'bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700'
-              }
-            `}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.95 }}
-          >
+        {/* Botón toggle (desktop: colapsar/expandir · móvil: cerrar el drawer) */}
+        <motion.button
+          onClick={handleToggle}
+          className="absolute -right-3 top-4 rounded-full p-1 shadow-lg hover:shadow-xl z-50 transition-all duration-200 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-700"
+          whileHover={{ scale: 1.08 }}
+          whileTap={{ scale: 0.95 }}
+          aria-label={isMobile ? 'Cerrar menú' : 'Colapsar menú'}
+        >
+          {isMobile ? (
+            <XMarkIcon className="w-4 h-4 text-gray-600 dark:text-gray-400" />
+          ) : (
             <motion.div
               animate={{ rotate: isCollapsedState ? 180 : 0 }}
               transition={{ duration: 0.2 }}
             >
-              <ChevronRightIcon className={`
-                w-4 h-4
-                ${theme === 'warm'
-                  ? 'text-orange-600 dark:text-orange-400'
-                  : 'text-gray-600 dark:text-gray-400'
-                }
-              `} />
+              <ChevronRightIcon className="w-4 h-4 text-gray-600 dark:text-gray-400" />
             </motion.div>
-          </motion.button>
-        </div>
+          )}
+        </motion.button>
 
         {/* Badge del módulo activo */}
-        {moduloActivo && !isCollapsedState && (
+        {moduloActivo && !collapsedVisual && (
           <motion.div
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
-            className={`
-              mx-3 mt-3 p-2.5 rounded-lg border
-              ${theme === 'warm'
-                ? 'bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-900/50'
-                : 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900/50'
-              }
-            `}
+            className="mx-3 mt-4 p-2.5 rounded-lg border bg-gradient-to-r from-brand-blue/10 to-brand-violet/10 border-brand-blue/20 dark:border-brand-blue/25"
           >
             <div className="flex items-center gap-2">
-              <div className={`w-2 h-2 rounded-full ${
-                theme === 'warm' ? 'bg-orange-500' : 'bg-blue-500'
-              }`} />
+              <div
+                className="w-2 h-2 rounded-full flex-shrink-0"
+                style={{ background: moduloActivo.bg_color || '#4d74ff' }}
+              />
               <div className="flex-1 min-w-0">
-                <p className={`text-[10px] font-medium uppercase tracking-wide ${
-                  theme === 'warm' 
-                    ? 'text-orange-600 dark:text-orange-400' 
-                    : 'text-blue-600 dark:text-blue-400'
-                }`}>
+                <p className="text-[10px] font-medium uppercase tracking-wide text-brand-blue dark:text-blue-300">
                   Módulo activo
                 </p>
                 <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-                  {moduloActivo.nombre}
+                  {moduloActivo.title}
                 </p>
               </div>
             </div>
@@ -486,26 +420,18 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
         <nav className="flex-1 overflow-y-auto overflow-x-hidden p-3 sidebar-scroll relative z-10">
           {loading ? (
             <div className="flex items-center justify-center h-full">
-              <div className={`w-8 h-8 rounded-full border-2 border-t-transparent animate-spin ${
-                theme === 'warm' ? 'border-orange-500' : 'border-blue-500'
-              }`} />
+              <div className="w-8 h-8 rounded-full border-2 border-t-transparent border-brand-blue animate-spin" />
             </div>
           ) : opcionesMenu.length === 0 ? (
             <AnimatePresence>
-              {!isCollapsedState && (
-                <motion.div 
+              {!collapsedVisual && (
+                <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   className="flex flex-col items-center justify-center h-full text-center p-4"
                 >
-                  <div className={`w-16 h-16 rounded-xl ${
-                    theme === 'warm' 
-                      ? 'bg-orange-100 dark:bg-orange-900/20' 
-                      : 'bg-blue-100 dark:bg-blue-900/20'
-                  } flex items-center justify-center mb-3`}>
-                    <svg className={`w-8 h-8 ${
-                      theme === 'warm' ? 'text-orange-500' : 'text-blue-500'
-                    }`} fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <div className="w-16 h-16 rounded-xl bg-gradient-to-br from-brand-blue/10 to-brand-violet/10 flex items-center justify-center mb-3">
+                    <svg className="w-8 h-8 text-brand-blue" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
                     </svg>
                   </div>
@@ -528,36 +454,16 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
         </nav>
 
         {/* Footer */}
-        {!isCollapsedState && (
+        {!collapsedVisual && (
           <motion.div
-            className={`
-              p-3 border-t flex-shrink-0 relative z-10
-              ${theme === 'warm'
-                ? 'border-orange-200/30 dark:border-orange-900/30 bg-gradient-to-t from-orange-50/40 to-transparent dark:from-orange-900/10 dark:to-transparent'
-                : 'border-gray-200/30 dark:border-gray-700/30'
-              }
-            `}
+            className="p-3 border-t flex-shrink-0 relative z-10 border-gray-200/30 dark:border-gray-700/30"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.15 }}
           >
             <div className="text-center space-y-0.5">
-              <p className={`
-                text-xs font-semibold
-                ${theme === 'warm'
-                  ? 'text-orange-700 dark:text-orange-300'
-                  : 'text-gray-800 dark:text-gray-200'
-                }
-              `}>
-                EcoDigital
-              </p>
-              <p className={`
-                text-[10px]
-                ${theme === 'warm'
-                  ? 'text-orange-600/60 dark:text-orange-400/60'
-                  : 'text-gray-500 dark:text-gray-500'
-                }
-              `}>v2.0</p>
+              <p className="text-xs font-semibold text-gray-800 dark:text-gray-200">Prismar</p>
+              <p className="text-[10px] text-gray-500 dark:text-gray-500">v2.0</p>
             </div>
           </motion.div>
         )}
@@ -567,11 +473,11 @@ const Sidebar: React.FC<SidebarProps> = ({ collapsed, onToggle, currentPath, onN
       <div
         className="fixed inset-0 bg-black/15 backdrop-blur-sm z-30 md:hidden"
         style={{
-          opacity: !isCollapsedState && isMobile ? 1 : 0,
-          pointerEvents: !isCollapsedState && isMobile ? 'auto' : 'none',
+          opacity: isMobile && mobileOpen ? 1 : 0,
+          pointerEvents: isMobile && mobileOpen ? 'auto' : 'none',
           transition: 'opacity 0.3s ease'
         }}
-        onClick={() => setIsCollapsedState(true)}
+        onClick={() => onMobileClose?.()}
       />
     </>
   );

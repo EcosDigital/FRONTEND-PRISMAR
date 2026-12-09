@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { 
@@ -10,8 +10,8 @@ import {
   DollarSign, Fingerprint, Palmtree, Award, UserPlus, BarChart3,
   FileSearch, Brain, Bell, Settings, Home
 } from 'lucide-react';
-import { getModulesApi, registerTnant } from './api';
-import { TenantRequest, CategoriaBackend, ModuloBackend, Category, Module } from './types';
+import { getModulesApi, registerTnant, CheckDomainApi } from './api';
+import { CategoriaBackend, ModuloBackend, Category, Module } from './types';
 
 // Mapeo completo de iconos
 const iconMap: Record<string, any> = {
@@ -73,6 +73,134 @@ const getModuleColors = (modulo: Module, index: number): { primary: string; ligh
     return colorHexMap[match[1].toLowerCase()];
   }
   return fallbackColors[index % fallbackColors.length];
+};
+
+// ─── Pirámide 3D animada (igual que la landing) ───────────────────────────────
+const PrismaCanvas = ({ size = 40 }: { size?: number }) => {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const frameRef  = useRef<number>(0);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d')!;
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width  = size * dpr;
+    canvas.height = size * dpr;
+    canvas.style.width  = `${size}px`;
+    canvas.style.height = `${size}px`;
+    ctx.scale(dpr, dpr);
+
+    const cx = size / 2, cy = size * 0.58;
+    const s  = size * 0.32, h = size * 0.72;
+
+    const baseVerts = [
+      { x: -s, y: 0, z: -s }, { x: s, y: 0, z: -s },
+      { x:  s, y: 0, z:  s }, { x: -s, y: 0, z: s },
+    ];
+    const apex = { x: 0, y: -h, z: 0 };
+
+    const faceColors = [
+      { top: '#2563eb', bot: '#1e40af' },
+      { top: '#3b82f6', bot: '#1d4ed8' },
+      { top: '#1d4ed8', bot: '#1e3a8a' },
+      { top: '#60a5fa', bot: '#2563eb' },
+    ];
+    const baseColor = { top: '#1e3a8a', bot: '#1e40af' };
+
+    const project = (x: number, y: number, z: number, ry: number, rx: number) => {
+      const cy_ = Math.cos(ry), sy_ = Math.sin(ry);
+      const x1  = x * cy_ - z * sy_, z1 = x * sy_ + z * cy_;
+      const cx_ = Math.cos(rx), sx_ = Math.sin(rx);
+      const y1  = y * cx_ - z1 * sx_, z2 = y * sx_ + z1 * cx_;
+      const fov = size * 3.2, sc = fov / (fov + z2 + size * 0.5);
+      return { px: cx + x1 * sc, py: cy + y1 * sc, z: z2 };
+    };
+
+    const hexAlpha = (hex: string, a: number) => {
+      const r = parseInt(hex.slice(1,3),16), g = parseInt(hex.slice(3,5),16), b = parseInt(hex.slice(5,7),16);
+      return `rgba(${r},${g},${b},${a})`;
+    };
+
+    const fillFace = (pts: {px:number,py:number}[], c: {top:string,bot:string}, alpha: number) => {
+      if (pts.length < 3) return;
+      const ys = pts.map(p => p.py), minY = Math.min(...ys), maxY = Math.max(...ys);
+      const grd = ctx.createLinearGradient(pts[0].px, minY, pts[0].px, maxY);
+      grd.addColorStop(0, hexAlpha(c.top, alpha));
+      grd.addColorStop(1, hexAlpha(c.bot, alpha));
+      ctx.beginPath(); ctx.moveTo(pts[0].px, pts[0].py);
+      pts.slice(1).forEach(p => ctx.lineTo(p.px, p.py));
+      ctx.closePath(); ctx.fillStyle = grd; ctx.fill();
+      ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.18})`; ctx.lineWidth = 0.7; ctx.stroke();
+    };
+
+    const easeInOutQuart = (t: number) => t < 0.5 ? 8 * t ** 4 : 1 - (-2 * t + 2) ** 4 / 2;
+
+    let baseRY = -0.4, baseRX = 0.32, velRY = 0.006;
+    let phase = 0, phaseT = 0, spinStartRY = 0;
+    let nextSpin = 180 + Math.floor(Math.random() * 80), frame = 0;
+    const SPIN_WINDUP = 35, SPIN_FRAMES = 75, SPIN_SETTLE = 40;
+
+    const animate = () => {
+      frame++;
+      ctx.clearRect(0, 0, size, size);
+
+      if (phase === 0) {
+        baseRY += velRY; baseRX = 0.30 + Math.sin(frame * 0.009) * 0.10;
+        if (frame >= nextSpin) { phase = 1; phaseT = 0; spinStartRY = baseRY; }
+      } else if (phase === 1) {
+        phaseT++; const e = easeInOutQuart(phaseT / SPIN_WINDUP);
+        velRY = 0.006 - e * 0.004; baseRY += velRY; baseRX = 0.30 + Math.sin(frame * 0.009) * 0.10;
+        if (phaseT >= SPIN_WINDUP) { phase = 2; phaseT = 0; spinStartRY = baseRY; }
+      } else if (phase === 2) {
+        phaseT++; const p = phaseT / SPIN_FRAMES, e = easeInOutQuart(p);
+        baseRY = spinStartRY + e * Math.PI * 2; baseRX = 0.30 + Math.sin(p * Math.PI) * 0.38;
+        if (phaseT >= SPIN_FRAMES) { phase = 3; phaseT = 0; velRY = 0.006; }
+      } else if (phase === 3) {
+        phaseT++; const e = easeInOutQuart(phaseT / SPIN_SETTLE);
+        baseRY += velRY; baseRX = 0.30 + Math.sin(frame * 0.009) * 0.10 + (1 - e) * 0.05;
+        if (phaseT >= SPIN_SETTLE) { phase = 0; nextSpin = frame + 200 + Math.floor(Math.random() * 100); }
+      }
+
+      const ry = baseRY, rx = baseRX;
+      const apexP = project(apex.x, apex.y, apex.z, ry, rx);
+      const baseP = baseVerts.map(v => project(v.x, v.y, v.z, ry, rx));
+
+      const triangles = baseVerts.map((_, i) => {
+        const a = baseP[i], b = baseP[(i + 1) % 4];
+        const cross = (b.px - a.px) * (apexP.py - a.py) - (b.py - a.py) * (apexP.px - a.px);
+        const zAvg  = (a.z + b.z + apexP.z) / 3;
+        const light = 0.65 + (i % 2) * 0.2;
+        return { pts: [apexP, a, b], color: faceColors[i], zAvg, visible: cross < 0, light };
+      });
+
+      const baseCross = (() => {
+        const a = baseP[0], b = baseP[1], c = baseP[2];
+        return (b.px-a.px)*(c.py-a.py)-(b.py-a.py)*(c.px-a.px);
+      })();
+      const baseZAvg = baseP.reduce((s,p) => s + p.z, 0) / 4;
+
+      const allFaces: {draw:()=>void, zAvg:number}[] = [];
+      triangles.forEach(f => allFaces.push({
+        zAvg: f.zAvg,
+        draw: () => { if (!f.visible) return; fillFace(f.pts.map(p=>({px:p.px,py:p.py})), f.color, f.light); }
+      }));
+      allFaces.push({ zAvg: baseZAvg, draw: () => { if (baseCross >= 0) return; fillFace(baseP.map(p=>({px:p.px,py:p.py})), baseColor, 0.7); } });
+      allFaces.sort((a,b) => b.zAvg - a.zAvg);
+      allFaces.forEach(f => f.draw());
+
+      const glintA = 0.5 + 0.5 * Math.sin(frame * 0.04);
+      ctx.beginPath(); ctx.arc(apexP.px, apexP.py, 1.2, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255,255,255,${glintA * 0.8})`; ctx.fill();
+
+      frameRef.current = requestAnimationFrame(animate);
+    };
+
+    frameRef.current = requestAnimationFrame(animate);
+    return () => cancelAnimationFrame(frameRef.current);
+  }, [size]);
+
+  return <canvas ref={canvasRef} style={{ display: 'block' }} />;
 };
 
 const OnboardingFlow = () => {
@@ -188,7 +316,7 @@ const OnboardingFlow = () => {
       
       const protocol = import.meta.env.DEV ? 'http' : 'https';
     
-      window.location.href = `${protocol}://${SubDominio}.${Dominio}`;
+      window.location.href = `${protocol}://${SubDominio}.${Dominio}/login`;
 
       
     } catch (error: any) {
@@ -246,15 +374,21 @@ const OnboardingFlow = () => {
   return (
     <div className="min-h-screen bg-white">
       {/* Header */}
-      <header className="border-b border-gray-100 sticky top-0 z-50 bg-white/95 backdrop-blur-sm">
+      <header className="border-b border-gray-100/50 sticky top-0 z-50 bg-white/80 backdrop-blur-xl">
         <div className="max-w-7xl mx-auto px-6 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-blue-600 flex items-center justify-center">
-                <span className="text-white font-bold text-lg">E</span>
+            {/* Logo idéntico al de la landing */}
+            <a href="/" className="flex items-center gap-2.5 group">
+              <div className="relative flex-shrink-0">
+                <div className="absolute inset-0 rounded-xl bg-blue-500/20 blur-md scale-125 opacity-0 group-hover:opacity-100 transition-opacity duration-500" />
+                <div className="relative w-10 h-10 flex items-center justify-center">
+                  <PrismaCanvas size={40} />
+                </div>
               </div>
-              <span className="font-semibold text-xl text-gray-900">Ecoos</span>
-            </div>
+              <span className="text-xl font-bold tracking-tight bg-gradient-to-r from-gray-900 via-blue-800 to-gray-900 bg-clip-text text-transparent">
+                Prismar
+              </span>
+            </a>
             
             <div className="flex items-center gap-8">
               <StepIndicator number={1} label="Módulos" active={step === 1} completed={step > 1} />
@@ -477,7 +611,45 @@ const Step1Modules = ({ categorias, selectedModules, toggleModule, onNext }: any
   );
 };
 
-const Step2Company = ({ formData, setFormData, generateSubdomain, subdomainEdited, setSubdomainEdited, onBack, onNext }: any) => (
+const Step2Company = ({ formData, setFormData, generateSubdomain, setSubdomainEdited, onBack, onNext }: any) => {
+  // Estado de validación del dominio
+  const [domainStatus, setDomainStatus] = useState<'idle' | 'checking' | 'available' | 'taken' | 'error'>('idle');
+
+  // Debounce: consulta al backend 600ms después del último cambio
+  useEffect(() => {
+    const subdomain = formData.empresa.subdominio;
+
+    if (!subdomain || subdomain.length < 3) {
+      setDomainStatus('idle');
+      return;
+    }
+
+    setDomainStatus('checking');
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await CheckDomainApi(subdomain);
+        setDomainStatus(res.data.available ? 'available' : 'taken');
+      } catch {
+        setDomainStatus('error');
+      }
+    }, 600);
+
+    return () => clearTimeout(timer);
+  }, [formData.empresa.subdominio]);
+
+  // El botón Continuar solo se habilita si el dominio está disponible
+  const canContinue = domainStatus === 'available';
+
+  const domainFeedback = {
+    idle:      { text: 'Esta será la URL de acceso a tu plataforma', color: 'text-gray-500', border: 'border-gray-300' },
+    checking:  { text: 'Verificando disponibilidad...', color: 'text-blue-500', border: 'border-blue-300' },
+    available: { text: '✅ Dominio disponible', color: 'text-green-600', border: 'border-green-400' },
+    taken:     { text: '❌ Este dominio ya está en uso, elige otro', color: 'text-red-600', border: 'border-red-400' },
+    error:     { text: '⚠️ No se pudo verificar, intenta de nuevo', color: 'text-amber-600', border: 'border-amber-400' },
+  }[domainStatus];
+
+  return (
   <motion.div
     initial={{ opacity: 0, y: 20 }}
     animate={{ opacity: 1, y: 0 }}
@@ -534,23 +706,36 @@ const Step2Company = ({ formData, setFormData, generateSubdomain, subdomainEdite
         </div>
       </div>
 
+      {/* Campo subdominio con validación en tiempo real */}
       <div>
         <label className="block text-sm font-medium text-gray-700 mb-2">Subdominio *</label>
         <div className="flex items-center gap-2">
-          <input
-            type="text"
-            value={formData.empresa.subdominio}
-            onChange={(e) => {
-              setSubdomainEdited(true);
-              setFormData({ ...formData, empresa: { ...formData.empresa, subdominio: e.target.value }});
-            }}
-            className="flex-1 px-4 py-3 border border-gray-300 rounded-xl focus:ring-2 focus:ring-blue-500"
-            placeholder="miempresa"
-            required
-          />
-          <span className="text-gray-600 font-medium">.prismar.org</span>
+          <div className="flex-1 relative">
+            <input
+              type="text"
+              value={formData.empresa.subdominio}
+              onChange={(e) => {
+                setSubdomainEdited(true);
+                // Solo letras, números y guiones. Sin espacios.
+                const clean = e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '');
+                setFormData({ ...formData, empresa: { ...formData.empresa, subdominio: clean }});
+              }}
+              className={`w-full px-4 py-3 border-2 rounded-xl focus:ring-2 focus:ring-blue-500 transition-colors ${domainFeedback.border}`}
+              placeholder="miempresa"
+              required
+            />
+            {/* Spinner dentro del input */}
+            {domainStatus === 'checking' && (
+              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                <Loader2 className="w-4 h-4 animate-spin text-blue-400" />
+              </div>
+            )}
+          </div>
+          <span className="text-gray-600 font-medium whitespace-nowrap">.prismar.org</span>
         </div>
-        <p className="text-sm text-gray-500 mt-2">Esta será la URL de acceso a tu plataforma</p>
+        <p className={`text-sm mt-2 transition-colors ${domainFeedback.color}`}>
+          {domainFeedback.text}
+        </p>
       </div>
 
       <div className="grid grid-cols-2 gap-4">
@@ -599,15 +784,18 @@ const Step2Company = ({ formData, setFormData, generateSubdomain, subdomainEdite
         Atrás
       </button>
       <button 
-        onClick={onNext} 
-        className="flex-1 px-6 py-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25"
+        onClick={onNext}
+        disabled={!canContinue}
+        title={!canContinue ? 'Verifica que el subdominio esté disponible para continuar' : ''}
+        className="flex-1 px-6 py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed text-white font-semibold rounded-xl transition-all flex items-center justify-center gap-2 shadow-lg shadow-blue-600/25"
       >
         Continuar
         <ArrowRight className="w-5 h-5" />
       </button>
     </div>
   </motion.div>
-);
+  );
+};
 
 const Step3Admin = ({ formData, setFormData, selectedCount, onBack, onSubmit }: any) => (
   <motion.div

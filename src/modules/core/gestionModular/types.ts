@@ -35,6 +35,21 @@ export interface categoryUpdateRequest {
     is_active: boolean
 }
 
+/**MODULOS DISPONIBLES PARA INSTALAR EN EL TENANT ACTUAL */
+
+export interface ModuloDisponible {
+    id: number,
+    codigo: string,
+    nombre: string,
+    descripcion: string,
+    producto: string,
+    categoria: string,
+    icono: string,
+    color: string,
+    bg_color: string,
+    border_color: string,
+}
+
 /**MODULES */
 
 export interface ModuleRequest {

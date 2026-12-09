@@ -37,3 +37,17 @@ export interface RolConfigRequest {
     sedes: number[]
     json: Item[]
 }
+
+export interface UpdateConfigRolRequest {
+    json: Item[]
+}
+
+export interface ConfigRolResponse {
+    id: number
+    id_rol: number
+    id_empresa: number
+    id_sede: number
+    json_modules: Item[]
+    /** true si ya existe un registro en BD, false si hay que crear */
+    exists: boolean
+}

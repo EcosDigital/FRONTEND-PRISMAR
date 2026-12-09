@@ -2,11 +2,27 @@ import { useParams } from "react-router-dom";
 import Toast, { useToast } from "../../../../shared/components/common/toast";
 import { list } from "../../../../shared/types";
 import { useEffect, useState } from "react";
-import { productsRcentsApi, CategoryByIdProduct, ByIdModuleApi, registerModuleApi, updateModuleApi } from "../api";
+import {
+  productsRcentsApi,
+  CategoryByIdProduct,
+  ByIdModuleApi,
+  registerModuleApi,
+  updateModuleApi,
+  modulesRecentsApi,
+} from "../api";
 import { FormBuilderConfig } from "../../../../shared/types/formBuilder";
 import { ModuleRequest } from "../types";
 import { FormBuilder } from "../../../../shared/components/form/FormBuilder";
 import { EstadoModuleApi } from "../../referenciales/api";
+
+export interface modules {
+  value: number;
+  label: string;
+  icon?: any;
+  bg_color?: string;
+  br_color?: string;
+  path?: string;
+}
 
 const ModuleForm: React.FC = () => {
   const { toast, showToast, hideToast } = useToast();
@@ -14,12 +30,13 @@ const ModuleForm: React.FC = () => {
 
   const [listProduct, setListProduct] = useState<list[]>([]);
   const [listCategory, setListCategory] = useState<list[]>([]);
-  const [estadoModule, setEstadoModule] = useState<list[]>([])
+  const [estadoModule, setEstadoModule] = useState<list[]>([]);
+  const [listModules, setListModules] = useState<modules[]>([]);
 
   const isEditMode = !!id && !isNaN(Number(id));
   const submitButtonText = isEditMode ? "Actualizar" : "Registrar";
 
-  const fetchProducts = async () => { 
+  const fetchProducts = async () => {
     try {
       const res = await productsRcentsApi();
 
@@ -41,8 +58,8 @@ const ModuleForm: React.FC = () => {
 
   const fetchCategory = async (id_producto: number) => {
     try {
-      const res = await CategoryByIdProduct(id_producto)
-      
+      const res = await CategoryByIdProduct(id_producto);
+
       if (!Array.isArray(res)) {
         setListProduct([]);
         return;
@@ -53,12 +70,11 @@ const ModuleForm: React.FC = () => {
         label: item.nombre,
       }));
 
-      setListCategory(arrayJson)
-
+      setListCategory(arrayJson);
     } catch (error) {
       setListProduct([]);
     }
-  }
+  };
 
   const fetchEstadoModule = async () => {
     try {
@@ -78,12 +94,37 @@ const ModuleForm: React.FC = () => {
     } catch (error) {
       setEstadoModule([]);
     }
-  }
+  };
+
+  const fetchAllModules = async () => {
+    try {
+      const res = await modulesRecentsApi();
+
+      if (!Array.isArray(res.data)) {
+        setListModules([]);
+        return;
+      }
+
+      const arrayJson = res.data.map((item: any) => ({
+        value: item.id,
+        label: item.nombre,
+      }));
+
+      setListModules(arrayJson);
+    } catch (error) {
+      setListModules([]);
+    }
+  };
 
   useEffect(() => {
     fetchProducts();
     fetchEstadoModule();
+    fetchAllModules();
   }, []);
+
+  const handleModuloAdd = () => {
+    console.log("okk");
+  };
 
   //formconfig (formulario)
   const formConfig: FormBuilderConfig<ModuleRequest> = {
@@ -128,8 +169,8 @@ const ModuleForm: React.FC = () => {
             required: "El producto es obligatorio",
             options: listProduct,
             onChange: (value) => {
-              if(value) fetchCategory(Number(value));
-            }
+              if (value) fetchCategory(Number(value));
+            },
           },
           {
             type: "select",
@@ -142,7 +183,7 @@ const ModuleForm: React.FC = () => {
           },
         ],
       },
-      { 
+      {
         cols: 2,
         columns: [
           {
@@ -163,7 +204,7 @@ const ModuleForm: React.FC = () => {
             minLength: 1,
             maxLength: 2,
           },
-        ]
+        ],
       },
       {
         cols: 4,
@@ -178,9 +219,9 @@ const ModuleForm: React.FC = () => {
           {
             type: "checkbox",
             name: "es_interno",
-            label: "Interno"
-          }
-        ]
+            label: "Interno",
+          },
+        ],
       },
       {
         cols: 4,
@@ -193,19 +234,19 @@ const ModuleForm: React.FC = () => {
           {
             type: "text",
             name: "bg_color",
-            label: "bg color"
+            label: "bg color",
           },
           {
             type: "text",
             name: "border_color",
             label: "border_Color",
-          }, 
+          },
           {
             type: "text",
             name: "icono",
             label: "icono",
-          }, 
-        ]
+          },
+        ],
       },
       {
         cols: 1,
@@ -218,6 +259,28 @@ const ModuleForm: React.FC = () => {
             minLength: 20,
             maxLength: 500,
             rows: 4,
+          },
+        ],
+      },
+      {
+        cols: 1,
+        columns: [
+          {
+            type: "text",
+            name: "migration_path",
+            label: "Migraciones",
+          },
+        ],
+      },
+      {
+        cols: 1,
+        columns: [
+          {
+            type: "checkbox-list",
+            name: "dependencias",
+            label: "Dependencias",
+            options: listModules,
+            showSearch: true,
           },
         ],
       },
@@ -236,30 +299,36 @@ const ModuleForm: React.FC = () => {
         ],
       },
     ],
-  }
+  };
   const formHandlers = {
     onSubmit: async (data: ModuleRequest, isEditMode: boolean) => {
       try {
-        if(isEditMode && id){
-          await updateModuleApi(parseInt(id), data)
+        if (isEditMode && id) {
+          await updateModuleApi(parseInt(id), data);
         } else {
-          await registerModuleApi(data)
+          await registerModuleApi(data);
         }
       } catch (error) {
-        throw error
+        throw error;
       }
     },
 
     onLoadData: async (id: string | number) => {
       try {
-        const result = await ByIdModuleApi(parseInt(id.toString()))
-        return result[0]
+        const result = await ByIdModuleApi(parseInt(id.toString()));
+        const data = result[0];
+        // Transformar dependencias de [{id, codigo, nombre}] a [1, 2, 3]
+        return {
+          ...data,
+          dependencias: Array.isArray(data.dependencias)
+            ? data.dependencias.map((dep: any) => dep.id)
+            : [],
+        };
       } catch (error) {
         throw error;
       }
-    }
-
-  }
+    },
+  };
 
   return (
     <div className="min-h-screen py-2">
@@ -286,7 +355,7 @@ const ModuleForm: React.FC = () => {
             "error",
             "Error",
             error.response?.data?.error ||
-              "Ocurrió un error al procesar el formulario"
+              "Ocurrió un error al procesar el formulario",
           );
         }}
         submitButtonText={submitButtonText}

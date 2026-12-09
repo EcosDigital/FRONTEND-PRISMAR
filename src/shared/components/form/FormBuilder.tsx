@@ -10,6 +10,32 @@ import { useToast } from '../common/toast';
 import Button from '../ui/Button';
 
 /**
+ * Convierte strings numéricos ("5" → 5) recursivamente, preservando
+ * instancias de File/Blob (campos de imagen) sin tocarlas — un
+ * JSON.stringify/parse las destruye porque no tienen propiedades
+ * enumerables propias.
+ */
+function convertNumericStrings(value: any): any {
+  if (value instanceof File || value instanceof Blob) return value;
+
+  if (Array.isArray(value)) return value.map(convertNumericStrings);
+
+  if (value && typeof value === 'object') {
+    const result: Record<string, any> = {};
+    for (const key in value) {
+      result[key] = convertNumericStrings(value[key]);
+    }
+    return result;
+  }
+
+  if (typeof value === 'string' && value.trim() !== '' && !isNaN(Number(value))) {
+    return Number(value);
+  }
+
+  return value;
+}
+
+/**
  * FormBuilder: Componente maestro para crear formularios dinámicos
  * ✨ ACTUALIZADO: Ahora soporta tabs para formularios extensos
  */
@@ -142,14 +168,7 @@ export function FormBuilder<T = any>({
     try {
       // ✨ El submit recolecta TODOS los datos del formulario
       // independientemente de la tab activa
-      await handlers.onSubmit(
-        JSON.parse(JSON.stringify(data, (key, value) => {
-          return typeof value === 'string' && !isNaN(Number(value)) && value.trim() !== '' 
-            ? Number(value) 
-            : value;
-        })), 
-        isEditMode
-      );
+      await handlers.onSubmit(convertNumericStrings(data), isEditMode);
 
       if (redirectPath) {
         const message = isEditMode ? successMessages.update : successMessages.create;
@@ -300,7 +319,9 @@ export function FormBuilder<T = any>({
                 >
                   {(activeTabData) => (
                     <div className="space-y-5">
-                      {renderFormRows(activeTabData.rows)}
+                      {activeTabData.customContent
+                        ? activeTabData.customContent
+                        : renderFormRows(activeTabData.rows)}
                     </div>
                   )}
                 </FormTabs>

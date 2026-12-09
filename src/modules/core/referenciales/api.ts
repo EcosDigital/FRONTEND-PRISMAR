@@ -100,3 +100,36 @@ export const TipoRolesApi = async () => {
     const res = await api.get("/core/ref/TipoRoles")
     return res
 }
+
+export const EstadoMesaApi = async () => {
+    const res = await api.get("/core/ref/EstadoMesa")
+    return res
+}
+
+export const ModuleComprobantesApi = async () => {
+    const res = await api.get("/core/ref/comprobantes/modulos")
+    return res
+}
+
+export const TipoOperacionComprobanteApi = async (id: number) => {
+    const res = await api.get(`/core/ref/comprobantes/operaciones/${id}`)
+    return res
+}
+
+//===== INVENTARIO ======//
+
+export const TipoBodegaApi = async () => {
+    const res = await api.get(`/core/ref/inventario/tipo-bodega/`)
+    return res
+}
+
+// ==== CENTROS DE COSTO ======== //
+export const AreaCostoApi = async () => {
+    const res = await api.get(`/core/ref/contabilidad/costos/area`)
+    return res
+}
+
+export const UnidadFuncionalApi = async () => {
+    const res = await api.get(`/core/ref/contabilidad/costos/unidad-funcional`)
+    return res
+}

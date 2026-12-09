@@ -323,6 +323,37 @@ const NewEmpresaPage: React.FC = () => {
             },
           ],
         },
+        {
+          id: "integracion_ia",
+          label: "Integración IA",
+          description:
+            "Configuración opcional del asistente de IA para esta empresa",
+          rows: [
+            {
+              cols: 1,
+              columns: [
+                {
+                  type: "text",
+                  name: "ia_endpoint",
+                  label: "Endpoint del API de IA",
+                  placeholder: "https://ia.ecosistemasdigital.com",
+                  helpText: "Opcional. Dirección del servicio de IA que atenderá el chat de esta empresa.",
+                },
+              ],
+            },
+            {
+              cols: 1,
+              columns: [
+                {
+                  type: "password",
+                  name: "ia_token",
+                  label: "Token del API de IA",
+                  helpText: "Opcional. Se usa para autenticar las solicitudes al servicio de IA.",
+                },
+              ],
+            },
+          ],
+        },
       ],
     }),
     [
@@ -342,16 +373,6 @@ const NewEmpresaPage: React.FC = () => {
   const formHandlers = useMemo(
     () => ({
       onSubmit: async (data: any, isEditMode: boolean) => {
-        // Validaciones generales
-        if (!data.nit || String(data.nit).length < 5) {
-          showToast(
-            "error",
-            "¡Error de validación!",
-            "El NIT debe tener al menos 5 caracteres",
-          );
-          return; // Detener ejecución
-        }
-
         try {
           let logoUrl = data.logo_url || "";
 
@@ -369,6 +390,8 @@ const NewEmpresaPage: React.FC = () => {
             logo_url: logoUrl,
             numero_documento: String(data.numero_documento),
             id_zona: 1,
+            ia_endpoint: data.ia_endpoint ? String(data.ia_endpoint) : '',
+            ia_token: data.ia_token ? String(data.ia_token) : '',
           };
 
           if (isEditMode && id) {

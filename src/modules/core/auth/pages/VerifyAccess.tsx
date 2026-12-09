@@ -10,6 +10,7 @@ import { useEffect, useState } from 'react';
 
 interface Sede {
      id: number;
+     id_sede: number;
      nombre: string;
      ubicacion?: string;
    }
@@ -128,7 +129,7 @@ const VerifyAccess: React.FC = () => {
                             <button
                               key={sede.id}
                               className={`group/sede w-full flex items-center justify-between p-4 ${themeClasses.accent} ${themeClasses.accentHover} rounded-2xl transition-all duration-300 hover:shadow-md hover:scale-[1.02] border ${themeClasses.cardBorder}`}
-                              onClick={() => handleSelect(empresa.empresa_id, sede.id)}
+                              onClick={() => handleSelect(empresa.empresa_id, sede.id_sede)}
                             >
                               <div className="flex items-center space-x-3">
                                 <div className={`w-3 h-3 bg-gradient-to-r ${themeClasses.primary} rounded-full shadow-sm`}></div>

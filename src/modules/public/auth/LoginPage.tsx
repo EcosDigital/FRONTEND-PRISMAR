@@ -9,10 +9,8 @@ import {
 
 import { useAuth } from "../../../shared/context/AuthContext";
 import { useNavigate } from "react-router-dom";
-import Button from "../../../shared/components/ui/Button";
-import Input from "../../../shared/components/ui/Input";
 
-// ─── Pirámide 3D (misma lógica del header) ───────────────────────────────────
+// ─── Pirámide 3D (misma lógica del header, paleta Copilot AI) ─────────────────
 const PrismaCanvas = ({ size = 48 }: { size?: number }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const frameRef = useRef<number>(0);
@@ -42,12 +40,12 @@ const PrismaCanvas = ({ size = 48 }: { size?: number }) => {
     const apex = { x: 0, y: -h, z: 0 };
 
     const faceColors = [
-      { top: "#2563eb", bot: "#1e40af" },
-      { top: "#3b82f6", bot: "#1d4ed8" },
-      { top: "#1d4ed8", bot: "#1e3a8a" },
-      { top: "#60a5fa", bot: "#2563eb" },
+      { top: "#4d74ff", bot: "#2f56e8" },
+      { top: "#6d8bff", bot: "#3d64ff" },
+      { top: "#2f56e8", bot: "#1e3fc4" },
+      { top: "#8c5cff", bot: "#4d74ff" },
     ];
-    const baseColor = { top: "#1e3a8a", bot: "#1e40af" };
+    const baseColor = { top: "#1e3fc4", bot: "#2f56e8" };
 
     const project = (x: number, y: number, z: number, ry: number, rx: number) => {
       const cy_ = Math.cos(ry), sy_ = Math.sin(ry);
@@ -201,29 +199,47 @@ const Login: React.FC = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-white flex">
+  const inputBase =
+    "w-full pl-10 pr-3.5 py-3 rounded-xl border border-gray-200 bg-gray-50 text-sm text-gray-900 placeholder-gray-400 " +
+    "focus:outline-none focus:bg-white focus:border-brand-violet focus:ring-4 focus:ring-brand-violet/10 transition-all";
 
-      {/* ── Panel izquierdo (decorativo) ── */}
-      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-gradient-to-br from-blue-700 via-blue-800 to-[#1e3a8a] flex-col items-center justify-center p-16">
-        {/* blobs */}
-        <div className="absolute -top-32 -left-32 w-96 h-96 bg-blue-500/20 rounded-full blur-3xl" />
-        <div className="absolute -bottom-32 -right-32 w-96 h-96 bg-blue-900/40 rounded-full blur-3xl" />
-        {/* grid */}
-        <div className="absolute inset-0 opacity-[0.04]"
-          style={{ backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)", backgroundSize: "36px 36px" }} />
+  return (
+    <div className="min-h-screen bg-white flex font-plex">
+
+      {/* ── Panel izquierdo (decorativo, paleta Copilot AI) ── */}
+      <div className="hidden lg:flex lg:w-1/2 relative overflow-hidden bg-brand-ink flex-col items-center justify-center p-16">
+        <div
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            backgroundImage:
+              "radial-gradient(60% 50% at 80% 10%, rgba(140,92,255,.25), transparent 60%), " +
+              "radial-gradient(45% 45% at 10% 85%, rgba(77,116,255,.2), transparent 60%)",
+          }}
+        />
+        <div
+          className="absolute inset-0 pointer-events-none opacity-30 mix-blend-overlay"
+          style={{
+            backgroundImage:
+              "url(\"data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/></svg>\")",
+          }}
+        />
 
         <div className="relative z-10 text-center">
-          {/* Pirámide grande */}
-          <div className="flex justify-center mb-8">
-            <PrismaCanvas size={96} />
+          <div className="inline-flex items-center gap-2 bg-white/5 border border-white/10 text-white pl-2 pr-4 py-1.5 rounded-full text-xs font-semibold mb-8">
+            <span className="w-5 h-5 rounded-full bg-gradient-to-br from-brand-blue to-brand-violet flex items-center justify-center flex-shrink-0">
+              <svg className="w-2.5 h-2.5" fill="none" stroke="#fff" strokeWidth={2.4} viewBox="0 0 24 24"><path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2L12 3z" /></svg>
+            </span>
+            Copilot AI incluido
           </div>
-          <h2 className="text-3xl font-bold text-white tracking-tight mb-4">prismar</h2>
-          <p className="text-blue-200 text-base leading-relaxed max-w-xs mx-auto">
-            Visualiza tu empresa desde todos los ángulos con una sola plataforma.
+
+          <div className="flex justify-center mb-7">
+            <PrismaCanvas size={92} />
+          </div>
+          <h2 className="font-display text-3xl font-extrabold text-white tracking-tight mb-4">Prismar</h2>
+          <p className="text-white/60 text-base leading-relaxed max-w-xs mx-auto">
+            Un solo lugar para dirigir todo tu negocio — con un copiloto de IA que trabaja contigo.
           </p>
 
-          {/* mini stats */}
           <div className="mt-12 grid grid-cols-3 gap-6">
             {[
               { v: "500+", l: "Empresas" },
@@ -231,8 +247,8 @@ const Login: React.FC = () => {
               { v: "99.99%", l: "Uptime" },
             ].map((s, i) => (
               <div key={i} className="text-center">
-                <div className="text-xl font-bold text-white">{s.v}</div>
-                <div className="text-xs text-blue-300 mt-0.5">{s.l}</div>
+                <div className="font-display text-xl font-bold text-white tabular-nums">{s.v}</div>
+                <div className="text-xs text-white/40 mt-0.5">{s.l}</div>
               </div>
             ))}
           </div>
@@ -250,75 +266,91 @@ const Login: React.FC = () => {
           {/* Logo mobile */}
           <div className="flex lg:hidden items-center gap-2.5 justify-center mb-10">
             <PrismaCanvas size={36} />
-            <span className="text-xl font-bold tracking-tight text-gray-900">prismar</span>
+            <span className="font-display text-xl font-extrabold tracking-tight text-gray-900">Prismar</span>
           </div>
 
           {/* Heading */}
           <div className="mb-8">
-            <h1 className="text-2xl font-bold text-gray-900 mb-1">Bienvenido de vuelta</h1>
-            <p className="text-sm text-gray-400">Accede a tu plataforma empresarial</p>
+            <h1 className="font-display text-2xl font-extrabold text-gray-900 mb-1">Bienvenido de vuelta</h1>
+            <p className="text-sm text-gray-400">Accede a tu cuenta de Prismar</p>
           </div>
 
           {/* Form */}
           <form className="space-y-5" onSubmit={handleSubmit}>
-            <Input
-              label="Correo electrónico"
-              name="email"
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              icon={<EnvelopeIcon className="w-5 h-5" />}
-              placeholder="tu@ejemplo.com"
-              fullWidth
-              required
-            />
+            <div>
+              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1.5">Correo electrónico</label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <EnvelopeIcon className="w-[18px] h-[18px]" />
+                </span>
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@ejemplo.com"
+                  className={inputBase}
+                  required
+                />
+              </div>
+            </div>
 
-            <div className="relative">
-              <Input
-                label="Contraseña"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                icon={<LockClosedIcon className="w-5 h-5" />}
-                placeholder="••••••••"
-                fullWidth
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-8 text-gray-400 hover:text-gray-600 transition-colors"
-              >
-                {showPassword ? <EyeSlashIcon className="w-4 h-4" /> : <EyeIcon className="w-4 h-4" />}
-              </button>
+            <div>
+              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1.5">Contraseña</label>
+              <div className="relative">
+                <span className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                  <LockClosedIcon className="w-[18px] h-[18px]" />
+                </span>
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className={`${inputBase} pr-10`}
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3.5 inset-y-0 flex items-center text-gray-400 hover:text-gray-600 transition-colors"
+                >
+                  {showPassword ? <EyeSlashIcon className="w-[18px] h-[18px]" /> : <EyeIcon className="w-[18px] h-[18px]" />}
+                </button>
+              </div>
             </div>
 
             {error && (
-              <p className="text-red-500 text-xs text-center bg-red-50 border border-red-100 rounded-lg py-2 px-3">
+              <p className="text-red-600 text-xs text-center bg-red-50 border border-red-100 rounded-lg py-2 px-3">
                 {error}
               </p>
             )}
 
             <div className="flex items-center justify-between">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" className="rounded border-gray-300 text-blue-600 focus:ring-blue-500 w-3.5 h-3.5" />
+                <input type="checkbox" className="rounded border-gray-300 text-brand-violet focus:ring-brand-violet w-3.5 h-3.5" />
                 <span className="text-xs text-gray-500">Recordarme</span>
               </label>
-              <a href="#" className="text-xs text-blue-600 hover:text-blue-700 transition-colors">
+              <a href="#" className="text-xs text-brand-blue hover:text-brand-violet transition-colors font-medium">
                 ¿Olvidaste tu contraseña?
               </a>
             </div>
 
-            <Button type="submit" variant="primary" size="lg" fullWidth disabled={loadingForm}>
+            <button
+              type="submit"
+              disabled={loadingForm}
+              className="w-full inline-flex items-center justify-center gap-2 bg-gradient-to-r from-brand-blue to-brand-violet hover:brightness-110 text-white font-bold text-[15px] py-3.5 rounded-xl transition-all shadow-lg shadow-brand-blue/25 hover:-translate-y-0.5 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+            >
               {loadingForm ? "Ingresando..." : "Iniciar sesión"}
-            </Button>
+            </button>
           </form>
 
           {/* Footer */}
           <p className="mt-8 text-center text-xs text-gray-400">
             ¿No tienes cuenta?{" "}
-            <a href="#" className="text-blue-600 hover:text-blue-700 font-medium transition-colors">
+            <a href="#" className="text-brand-blue hover:text-brand-violet font-medium transition-colors">
               Contacta con soporte
             </a>
           </p>

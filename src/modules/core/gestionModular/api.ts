@@ -2,7 +2,7 @@ import api from '../../../services/axios'
 
 //***PRODUCTS FOR SOFTWARE */
 
-import { productRequest, productUpdate, categoryRequest, categoryUpdateRequest, ModuleRequest, ModuleUpdateRequest, FuncionRequest, SubFuncionRequest } from "./types";
+import { productRequest, productUpdate, categoryRequest, categoryUpdateRequest, ModuleRequest, ModuleUpdateRequest, FuncionRequest, SubFuncionRequest, ModuloDisponible } from "./types";
 
 export const productsRcentsApi = async () => {
     const res = await api.get("/core/product/")
@@ -114,5 +114,17 @@ export const SubByIdFuncion = async (id: number) => {
 
 export const DeleteSubFuncionApi = async (id: number) => {
     const res = await api.delete(`/core/funcion/${id}`)
+    return res.data
+}
+
+/**MODULOS DISPONIBLES PARA INSTALAR EN EL TENANT ACTUAL */
+
+export const modulosDisponiblesApi = async (): Promise<ModuloDisponible[]> => {
+    const res = await api.get("/core/modulos/disponibles")
+    return res.data.data
+}
+
+export const instalarModuloApi = async (codigo: string) => {
+    const res = await api.post(`/core/modulos/${codigo}/instalar`)
     return res.data
 }

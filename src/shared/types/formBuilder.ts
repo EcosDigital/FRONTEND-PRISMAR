@@ -170,6 +170,28 @@ export interface TerceroSearchFieldConfig extends BaseFieldConfig {
   onSelect?: (tercero: any) => void;
 }
 
+export interface SelectableListOption {
+  value: number | string;
+  label: string;
+  description?: string;
+  badge?: string;
+  disabled?: boolean;
+}
+
+export interface SelectableListFieldConfig extends BaseFieldConfig {
+  type: 'selectable-list';
+  options?: SelectableListOption[];
+  onLoad?: () => Promise<SelectableListOption[]>;
+  onChange?: (value: (number | string)[]) => void;
+  onSelectItem?: (item: SelectableListOption, formMethods: any) => void;
+  showSearch?: boolean;
+  searchPlaceholder?: string;
+  listBgClass?: string;
+  maxSelections?: number;
+  minSelections?: number;
+  selectButtonLabel?: string;
+}
+
 /**
  * Unión de todos los tipos de campos
  */
@@ -184,7 +206,8 @@ export type FieldConfig =
   | DateFieldConfig
   | CharInputFieldConfig
   | CheckboxListFieldConfig
-  | TerceroSearchFieldConfig;
+  | TerceroSearchFieldConfig
+  | SelectableListFieldConfig;
 
 /**
  * Configuración de una fila en el formulario
@@ -206,6 +229,13 @@ export interface FormTab {
   rows: FormRow[];
   disabled?: boolean; // Deshabilitar pestaña
   badge?: string | number; // Badge para mostrar contador o estado
+  /**
+   * Contenido propio de la pestaña, para casos que no encajan en el modelo
+   * de campos de formulario (ej. un panel con guardado independiente por
+   * fila, no ligado al submit general). Si se define, reemplaza el
+   * renderizado de `rows` para esta pestaña.
+   */
+  customContent?: import('react').ReactNode;
 }
 
 /**

@@ -10,6 +10,7 @@ import NewModulePage from './pages/newModul'
 import NewFuncionPage from "./pages/newFunciones";
 import SearchFuncionPage from "./pages/searchFunciones";
 import SubFuncionesPage from "./pages/Subfunciones";
+import InstalarModulosPage from "./pages/InstalarModulos";
 
 import { Route } from 'react-router-dom'
 
@@ -34,6 +35,8 @@ export const GestionModularRoutes = () => {
                 <Route path="/config/new-funcion" element={<NewFuncionPage/>} />
                 <Route path="/config/update-funcion/:id" element={<NewFuncionPage/>} />
                 <Route path="/config/subfuncions/:id" element={<SubFuncionesPage/>} />
+                 /**INSTALAR MODULOS EN EL TENANT ACTUAL */
+                <Route path="/config/instalar-modulos" element={<InstalarModulosPage/>} />
             </Route>
         </>
     )

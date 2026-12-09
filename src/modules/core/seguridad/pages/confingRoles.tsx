@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAuth } from "../../../../shared/context/AuthContext";
 import { EmpresaByIDApi, SedeRecentsApi } from "../../GestionEmpresa/api";
 import {
+  GetConfigRolApi,
   GetFuncionesByModuloApi,
   GetModuleLicenceApi,
   GetSubByFuncionApi,
   RegisterConfigRolApi,
+  UpdateConfigRolApi,
   RolesRecentsApi,
 } from "../api";
 import { FormBuilderConfig } from "../../../../shared/types/formBuilder";
@@ -43,28 +45,53 @@ const ConfigRoles: React.FC = () => {
   const [codigoLicencia, setCodigoLicencia] = useState<string | null>(null);
   const [listModules, setListModules] = useState<modules[]>([]);
   const [listFunciones, setListFunciones] = useState<Funciones[]>([]);
-
-  // Subfunciones visibles en el panel "Detalle" (las de la función activa)
   const [listSubFunciones, setListSubFunciones] = useState<subFunciones[]>([]);
 
-  // ─── MAPA PERSISTENTE ────────────────────────────────────────────────────────
-  // Guarda qué subfunciones están disponibles por función (catalog)
+  // ─── MAPAS PERSISTENTES ──────────────────────────────────────────────────────
+
+  // Catálogo de funciones por módulo (acumulativo, nunca se limpia al cambiar módulo)
+  const funcsCatalogRef = useRef<Record<number, Funciones[]>>({});
+  // Ids de funciones seleccionadas por módulo (mirror del campo funciones)
+  const selectedFuncsRef = useRef<Record<number, number[]>>({});
+  // Mirror del valor actual del campo funciones en el formulario
+  const formFuncsRef = useRef<number[]>([]);
+
+  // Catálogo de subfunciones por función (acumulativo)
   const subsCatalogRef = useRef<Record<number, subFunciones[]>>({});
-  // Guarda qué ids de subfunciones seleccionó el usuario por función
+  // Ids de subfunciones seleccionadas por función (acumulativo)
   const selectedSubsRef = useRef<Record<number, number[]>>({});
+  // Mirror del valor actual del campo subFunciones en el formulario
+  const formSubsRef = useRef<number[]>([]);
+
+  // Id del módulo activo actualmente visible en la lista de funciones
+  const activeModuloIdRef = useRef<number | null>(null);
+  // JSON completo de permisos del rol seleccionado (para restaurar selecciones al navegar)
+  const rolJsonRef = useRef<any[]>([]);
+  // Mirror de los módulos seleccionados actualmente por el usuario (para preservarlos en re-mounts)
+  const selectedModulosRef = useRef<number[]>([]);
   // Id de la función cuyo panel Detalle está visible ahora
   const activeFuncionIdRef = useRef<number | null>(null);
-  // Mirror del valor actual del campo subFunciones en el formulario
-  // Se actualiza en cada onChange para que handleFuncionSelect pueda leerlo
-  const formSubsRef = useRef<number[]>([]);
+
   // ─────────────────────────────────────────────────────────────────────────────
 
   const [roles, setRoles] = useState<list[]>([]);
   const [sedes, setSedes] = useState<list[]>([]);
 
+  // Rol seleccionado actualmente (para preservarlo en cada re-mount del FormBuilder)
+  const [selectedRolId, setSelectedRolId] = useState<number | null>(null);
+
+  // IDs de módulos que vienen activos desde el JSON guardado del rol
+  const [activeModuleIds, setActiveModuleIds] = useState<number[]>([]);
+  // IDs de funciones activas del módulo actualmente visible (para defaultValues)
+  const [activeFuncionIds, setActiveFuncionIds] = useState<number[]>([]);
+  // IDs de subfunciones activas de la función actualmente visible (para defaultValues)
+  const [activeSubFuncionIds, setActiveSubFuncionIds] = useState<number[]>([]);
+
   const [isEditMode, setIsEditMode] = useState<boolean>(false);
   const [existingConfigId, setExistingConfigId] = useState<number | null>(null);
   const [formKey, setFormKey] = useState(0);
+
+  // ─── FETCHERS ────────────────────────────────────────────────────────────────
 
   const fetchEmpresa = async (id_empresa: number) => {
     try {
@@ -125,34 +152,158 @@ const ConfigRoles: React.FC = () => {
 
   const fetchConfigByRol = useCallback(async (id_rol: number) => {
     try {
-      console.log(id_rol);
-    } catch (error) {}
+      const res = await GetConfigRolApi(id_rol);
+
+      if (res.data?.exists && Array.isArray(res.data?.json_modules)) {
+        const jsonModules = res.data.json_modules;
+
+        // ── Módulos ──────────────────────────────────────────────────────────
+        const moduloIds: number[] = jsonModules
+          .filter((m: any) => m.id != null)
+          .map((m: any) => Number(m.id));
+
+        // ── Pre-poblar SOLO las selecciones (qué funciones/subfunciones ya
+        // estaban marcadas), NO el catálogo de opciones disponibles.
+        // El catálogo (funcsCatalogRef/subsCatalogRef) se llena bajo demanda,
+        // en vivo, la primera vez que se hace clic en cada módulo/función
+        // (ver handleModuloSelect/handleFuncionSelect). Si aquí se pre-llenara
+        // desde el JSON guardado, cualquier función/subfunción nueva agregada
+        // al catálogo DESPUÉS de la última vez que se guardó este rol quedaría
+        // oculta para siempre al editar, porque el catálogo ya "existiría" en
+        // caché y nunca se volvería a pedir al servidor.
+        const newSelectedFuncs: Record<number, number[]> = {};
+        const newSelectedSubs: Record<number, number[]> = {};
+
+        for (const modulo of jsonModules) {
+          const moduloId = Number(modulo.id);
+          const funciones: any[] = Array.isArray(modulo.children) ? modulo.children : [];
+
+          const funcionIds: number[] = [];
+
+          for (const funcion of funciones) {
+            const funcionId = Number(funcion.id);
+            funcionIds.push(funcionId);
+
+            // Subfunciones ya seleccionadas para esta función
+            const subs: any[] = Array.isArray(funcion.children) ? funcion.children : [];
+            const subIds: number[] = subs.map((s: any) => Number(s.id));
+
+            if (subIds.length > 0) {
+              newSelectedSubs[funcionId] = subIds;
+            }
+          }
+
+          if (funcionIds.length > 0) {
+            newSelectedFuncs[moduloId] = funcionIds;
+          }
+        }
+
+        // Escribir en los refs persistentes para que el submit los recoja
+        selectedFuncsRef.current = newSelectedFuncs;
+        selectedSubsRef.current = newSelectedSubs;
+        funcsCatalogRef.current = {};
+        subsCatalogRef.current = {};
+
+        // Guardar JSON completo para restaurar selecciones al navegar módulos
+        rolJsonRef.current = jsonModules;
+
+        // Activar modo edición porque ya existe configuración para este rol
+        setIsEditMode(true);
+        setExistingConfigId(res.data.id ?? null);
+
+        setActiveModuleIds(moduloIds);
+      } else {
+        // Sin config previa: modo creación
+        selectedFuncsRef.current = {};
+        funcsCatalogRef.current = {};
+        selectedSubsRef.current = {};
+        subsCatalogRef.current = {};
+        rolJsonRef.current = [];
+        selectedModulosRef.current = [];
+        setIsEditMode(false);
+        setExistingConfigId(null);
+        setActiveModuleIds([]);
+        setActiveFuncionIds([]);
+        setActiveSubFuncionIds([]);
+      }
+    } catch (error) {
+      setActiveModuleIds([]);
+      setActiveFuncionIds([]);
+      setActiveSubFuncionIds([]);
+    }
   }, []);
 
-  // Al seleccionar un módulo: cargar sus funciones y limpiar todo lo de Detalle
+  // ─── HANDLERS ────────────────────────────────────────────────────────────────
+
+  // Al seleccionar un módulo:
+  // 1. Guardar las subfunciones del panel Detalle activo antes de cambiar
+  // 2. Guardar las funciones seleccionadas del módulo anterior
+  // 3. Cargar (o recuperar del caché) las funciones del nuevo módulo
+  // 4. Limpiar SOLO el panel Detalle (no el historial de otros módulos)
   const handleModuloSelect = useCallback(
     async (item: SelectableListOption) => {
+      const newModuloId = Number(item.value);
+
+      // PASO 1: Guardar subs del panel Detalle activo antes de cambiar
+      if (activeFuncionIdRef.current !== null) {
+        const currentFormSubs = formSubsRef.current ?? [];
+        if (currentFormSubs.length > 0) {
+          selectedSubsRef.current[activeFuncionIdRef.current] = [...currentFormSubs];
+        }
+      }
+
+      // PASO 2: Guardar funciones seleccionadas del módulo anterior
+      if (activeModuloIdRef.current !== null) {
+        const currentFormFuncs = formFuncsRef.current ?? [];
+        if (currentFormFuncs.length > 0) {
+          selectedFuncsRef.current[activeModuloIdRef.current] = [...currentFormFuncs];
+        }
+      }
+
+      // Actualizar módulo activo
+      activeModuloIdRef.current = newModuloId;
+
+      // PASO 3: Si ya cargamos las funciones de este módulo, reutilizarlas
+      if (funcsCatalogRef.current[newModuloId]) {
+        setListFunciones(funcsCatalogRef.current[newModuloId]);
+        // Restaurar las funciones pre-seleccionadas del JSON para este módulo
+        const preselected = selectedFuncsRef.current[newModuloId] ?? [];
+        // Limpiar solo el panel Detalle
+        activeFuncionIdRef.current = null;
+        formSubsRef.current = [];
+        setListSubFunciones([]);
+        setActiveSubFuncionIds([]);
+        // Re-montar FormBuilder con funciones pre-marcadas (DESPUÉS de que el state se actualice)
+        setActiveFuncionIds(preselected);
+        return;
+      }
+
       try {
         const res = await GetFuncionesByModuloApi(
           String(codigoLicencia),
-          Number(item.value),
+          newModuloId,
         );
-        if (Array.isArray(res?.data)) {
-          setListFunciones(
-            res.data.map((f: any) => ({
-              value: f.id,
-              label: f.title,
-              id_module: f.id_modulo,
-              path: f.path,
-            })),
-          );
 
-          // Limpiar mapa de subs al cambiar módulo
-          subsCatalogRef.current = {};
-          selectedSubsRef.current = {};
+        if (Array.isArray(res?.data)) {
+          const funciones: Funciones[] = res.data.map((f: any) => ({
+            value: f.id,
+            label: f.title,
+            id_module: f.id_modulo,
+            path: f.path,
+          }));
+
+          // Guardar en catálogo acumulativo
+          funcsCatalogRef.current[newModuloId] = funciones;
+          setListFunciones(funciones);
+
+          // PASO 4: Limpiar solo el panel Detalle (no tocar selectedSubsRef ni selectedFuncsRef)
           activeFuncionIdRef.current = null;
           formSubsRef.current = [];
           setListSubFunciones([]);
+          setActiveSubFuncionIds([]);
+          // Restaurar funciones pre-seleccionadas del JSON para este módulo
+          const preselected = selectedFuncsRef.current[newModuloId] ?? [];
+          setActiveFuncionIds(preselected);
         }
       } catch (err) {
         console.error(err);
@@ -162,17 +313,13 @@ const ConfigRoles: React.FC = () => {
   );
 
   // Al seleccionar una función:
-  // 1. Guardar las selecciones actuales del panel Detalle antes de cambiar
-  // 2. Cargar (o recuperar del cache) las subs de la nueva función
-  // 3. Restaurar los checks que el usuario ya había marcado para esa función
+  // 1. Guardar las subfunciones actuales del panel Detalle antes de cambiar
+  // 2. Cargar (o recuperar del caché) las subfunciones de la nueva función
   const handleFuncionSelect = useCallback(
     async (item: SelectableListOption) => {
       const newFuncionId = Number(item.value);
 
-      // ── PASO CRÍTICO: leer y guardar las selecciones actuales del campo
-      // subFunciones del formulario ANTES de cambiar activeFuncionIdRef.
-      // Cuando listSubFunciones cambie, el Controller se resetea a [] y dispara
-      // onChange([]) — si ya guardamos aquí, ese reset no sobreescribe nada.
+      // PASO 1: Guardar subs del panel activo ANTES de cambiar activeFuncionIdRef
       if (activeFuncionIdRef.current !== null) {
         const currentFormSubs = formSubsRef.current ?? [];
         if (currentFormSubs.length > 0) {
@@ -182,17 +329,21 @@ const ConfigRoles: React.FC = () => {
 
       activeFuncionIdRef.current = newFuncionId;
 
-      try {
-        // Si ya cargamos el catálogo de esta función, reutilizarlo
-        if (subsCatalogRef.current[newFuncionId]) {
-          setListSubFunciones(subsCatalogRef.current[newFuncionId]);
-          return;
-        }
+      // PASO 2: Si ya cargamos el catálogo de esta función, reutilizarlo
+      if (subsCatalogRef.current[newFuncionId]) {
+        setListSubFunciones(subsCatalogRef.current[newFuncionId]);
+        // Restaurar subfunciones pre-seleccionadas del JSON para esta función
+        const preselected = selectedSubsRef.current[newFuncionId] ?? [];
+        setActiveSubFuncionIds(preselected);
+        return;
+      }
 
+      try {
         const res = await GetSubByFuncionApi(
           String(codigoLicencia),
           newFuncionId,
         );
+
         if (Array.isArray(res?.data)) {
           const subs: subFunciones[] = res.data.map((f: any) => ({
             value: f.id,
@@ -201,9 +352,12 @@ const ConfigRoles: React.FC = () => {
             path: f.ruta_acceso,
           }));
 
-          // Guardar en catálogo para no repetir la llamada
+          // Guardar en catálogo acumulativo
           subsCatalogRef.current[newFuncionId] = subs;
           setListSubFunciones(subs);
+          // Restaurar subfunciones pre-seleccionadas del JSON para esta función
+          const preselected = selectedSubsRef.current[newFuncionId] ?? [];
+          setActiveSubFuncionIds(preselected);
         }
       } catch (err) {
         throw err;
@@ -211,6 +365,38 @@ const ConfigRoles: React.FC = () => {
     },
     [codigoLicencia],
   );
+
+  // ─── EFFECTS ─────────────────────────────────────────────────────────────────
+
+  // Fuerza re-mount del FormBuilder DESPUÉS de que activeModuleIds ya fue actualizado.
+  // defaultValues incluye módulos + funciones + subs, así que el re-mount
+  // refleja el estado correcto completo.
+  useEffect(() => {
+    setFormKey((prev) => prev + 1);
+  }, [activeModuleIds]);
+
+  // Re-monta también cuando cambian las funciones activas (al navegar entre módulos),
+  // para que defaultValues.funciones se aplique en el nuevo mount.
+  // Sincronizamos activeModuleIds con lo que el usuario tiene seleccionado en ese momento.
+  useEffect(() => {
+    if (activeFuncionIds.length > 0) {
+      // Preservar los módulos que el usuario tiene seleccionados actualmente
+      if (selectedModulosRef.current.length > 0) {
+        setActiveModuleIds(selectedModulosRef.current);
+      }
+      setFormKey((prev) => prev + 1);
+    }
+  }, [activeFuncionIds]);
+
+  // Re-monta también cuando cambian las subfunciones activas (al navegar entre funciones).
+  useEffect(() => {
+    if (activeSubFuncionIds.length > 0) {
+      if (selectedModulosRef.current.length > 0) {
+        setActiveModuleIds(selectedModulosRef.current);
+      }
+      setFormKey((prev) => prev + 1);
+    }
+  }, [activeSubFuncionIds]);
 
   useEffect(() => {
     fetchEmpresa(Number(user.id_empresa));
@@ -223,10 +409,18 @@ const ConfigRoles: React.FC = () => {
     fetchModulesLicense(String(codigoLicencia));
   }, [codigoLicencia]);
 
+  // ─── FORM CONFIG ─────────────────────────────────────────────────────────────
+
   const formConfig: FormBuilderConfig<RolConfigRequest> = useMemo(
     () => ({
       title: "Configurar Roles",
       subtitle: "Parametrize los roles de usuario",
+      defaultValues: {
+        id_rol: selectedRolId ?? undefined,
+        modulos: activeModuleIds,
+        funciones: activeFuncionIds,
+        subFunciones: activeSubFuncionIds,
+      },
       rows: [
         {
           cols: 2,
@@ -239,10 +433,13 @@ const ConfigRoles: React.FC = () => {
               options: roles,
               onChange: (value: any) => {
                 if (value) {
+                  setSelectedRolId(Number(value));
                   fetchConfigByRol(Number(value));
                 } else {
+                  setSelectedRolId(null);
                   setIsEditMode(false);
                   setExistingConfigId(null);
+                  setActiveModuleIds([]);
                 }
               },
             },
@@ -260,6 +457,11 @@ const ConfigRoles: React.FC = () => {
               listBgClass: "bg-blue-50 dark:bg-blue-950/20",
               selectButtonLabel: "Cargar funciones de este módulo",
               onSelectItem: handleModuloSelect,
+              // Trackear en tiempo real los módulos seleccionados para preservarlos en re-mounts
+              onChange: (selectedIds: any) => {
+                const ids = Array.from(selectedIds as Iterable<number>);
+                selectedModulosRef.current = ids;
+              },
             },
             {
               type: "selectable-list",
@@ -269,6 +471,15 @@ const ConfigRoles: React.FC = () => {
               listBgClass: "bg-blue-50 dark:bg-blue-950/20",
               selectButtonLabel: "Cargar subfunciones de esta función",
               onSelectItem: handleFuncionSelect,
+              // Mirror actualizado en tiempo real para poder guardarlo al cambiar módulo
+              onChange: (selectedIds: any) => {
+                const ids = Array.from(selectedIds as Iterable<number>);
+                formFuncsRef.current = ids;
+                // Persistir inmediatamente si hay módulo activo
+                if (activeModuloIdRef.current !== null && ids.length > 0) {
+                  selectedFuncsRef.current[activeModuloIdRef.current] = ids;
+                }
+              },
             },
             {
               type: "selectable-list",
@@ -276,12 +487,10 @@ const ConfigRoles: React.FC = () => {
               label: "Detalle",
               options: listSubFunciones,
               listBgClass: "bg-blue-50 dark:bg-blue-950/20",
-              selectButtonLabel: "Cargar funciones de este módulo",
-              // Captura cada check/uncheck en tiempo real y lo persiste en el ref
-              // para que al cambiar de función no se pierdan las selecciones previas
+              selectButtonLabel: "Seleccionar detalle",
+              // Mirror actualizado en tiempo real
               onChange: (selectedIds: any) => {
                 const ids = Array.from(selectedIds as Iterable<number>);
-                // Mantener mirror actualizado siempre
                 formSubsRef.current = ids;
                 // Solo persistir si hay selecciones reales.
                 // El Controller emite onChange([]) al resetear cuando cambian
@@ -315,29 +524,58 @@ const ConfigRoles: React.FC = () => {
         },
       ],
     }),
-    [listModules, listFunciones, listSubFunciones, sedes, roles, fetchConfigByRol],
+    [listModules, listFunciones, listSubFunciones, sedes, roles, fetchConfigByRol, activeModuleIds, activeFuncionIds, activeSubFuncionIds, selectedRolId],
   );
+
+  // ─── FORM HANDLERS ───────────────────────────────────────────────────────────
 
   const formHandlers = useMemo(
     () => ({
       onSubmit: async (data: any, _isEditModeFromForm: boolean) => {
-        // El onChange del campo subFunciones ya persistió todo en tiempo real.
-        // Solo necesitamos leer selectedSubsRef al construir el JSON.
-        const modulos = data.modulos.map((id: number) => {
-          const modulo = listModules.find((m) => m.value === id);
-          if (!modulo) return null;
 
-          const funciones = data.funciones
-            .filter((idFuncion: number) => {
-              const funcion = listFunciones.find((f) => f.value === idFuncion);
-              return funcion?.id_module === id;
-            })
-            .map((idFuncion: number) => {
-              const funcion = listFunciones.find((f) => f.value === idFuncion);
+        // CRÍTICO: Guardar el estado del panel activo justo antes de construir el JSON,
+        // por si el usuario no cambió de función/módulo antes de hacer submit.
+        if (activeFuncionIdRef.current !== null) {
+          const currentFormSubs = formSubsRef.current ?? [];
+          if (currentFormSubs.length > 0) {
+            selectedSubsRef.current[activeFuncionIdRef.current] = [...currentFormSubs];
+          }
+        }
+        if (activeModuloIdRef.current !== null) {
+          const currentFormFuncs = formFuncsRef.current ?? [];
+          if (currentFormFuncs.length > 0) {
+            selectedFuncsRef.current[activeModuloIdRef.current] = [...currentFormFuncs];
+          }
+        }
 
-              // ── Leer del mapa persistente, no de data.subFunciones ──
-              const selectedSubIds = Array.from(selectedSubsRef.current[idFuncion] ?? []);
-              const catalogSubs = subsCatalogRef.current[idFuncion] ?? [];
+        const modulos = (data.modulos as number[])
+          .map((id: number) => {
+            const modulo = listModules.find((m) => m.value === id);
+            if (!modulo) return null;
+
+            // ✅ Leer funciones del catálogo acumulado por módulo, NO de listFunciones
+            // (listFunciones solo contiene las funciones del último módulo visitado)
+            const todasLasFunciones = funcsCatalogRef.current[id] ?? [];
+
+            // Las funciones seleccionadas para este módulo vienen del mapa persistente
+            // Se cruza con data.funciones para respetar lo que tiene el form también
+            const funcionesSeleccionadasIds = new Set([
+              ...(selectedFuncsRef.current[id] ?? []),
+              // También incluir lo que esté en el form actual si el módulo activo coincide
+              ...(activeModuloIdRef.current === id ? (formFuncsRef.current ?? []) : []),
+            ]);
+
+            // Filtrar solo las que pertenecen a este módulo
+            const funcionesDelModulo = todasLasFunciones.filter((f) =>
+              funcionesSeleccionadasIds.has(f.value)
+            );
+
+            const funciones = funcionesDelModulo.map((funcion) => {
+              // ✅ Leer subfunciones del mapa persistente, no de data.subFunciones
+              const selectedSubIds = Array.from(
+                selectedSubsRef.current[funcion.value] ?? []
+              );
+              const catalogSubs = subsCatalogRef.current[funcion.value] ?? [];
 
               const subFunciones = selectedSubIds
                 .map((idSub: number) => {
@@ -353,24 +591,25 @@ const ConfigRoles: React.FC = () => {
                 .filter(Boolean);
 
               return {
-                id: funcion?.value,
-                title: funcion?.label,
+                id: funcion.value,
+                title: funcion.label,
                 icon: null,
-                path: funcion?.path ?? "",
+                path: funcion.path ?? "",
                 children: subFunciones,
               };
             });
 
-          return {
-            id: modulo.value,
-            title: modulo.label,
-            icon: modulo.icon,
-            bg_color: modulo.bg_color,
-            br_color: modulo.br_color,
-            path: "",
-            children: funciones,
-          };
-        });
+            return {
+              id: modulo.value,
+              title: modulo.label,
+              icon: modulo.icon,
+              bg_color: modulo.bg_color,
+              br_color: modulo.br_color,
+              path: "",
+              children: funciones,
+            };
+          })
+          .filter(Boolean);
 
         const json = {
           id_rol: data.id_rol,
@@ -378,13 +617,32 @@ const ConfigRoles: React.FC = () => {
           json: modulos,
         };
 
-        if (isEditMode && existingConfigId !== null) {
-          // await UpdateConfigRolApi(existingConfigId, json)
+        if (isEditMode && selectedRolId !== null) {
+          // Actualizar usando el ID del ROL seleccionado (endpoint: PUT /roles/config/:id_rol)
+          await UpdateConfigRolApi(selectedRolId, { json: modulos });
         } else {
-           RegisterConfigRolApi(json)
+          // Crear nueva configuración
+          await RegisterConfigRolApi(json);
         }
 
-         setFormKey(prev => prev + 1);
+        // Reset completo del formulario y todos los mapas
+        funcsCatalogRef.current = {};
+        selectedFuncsRef.current = {};
+        formFuncsRef.current = [];
+        subsCatalogRef.current = {};
+        selectedSubsRef.current = {};
+        formSubsRef.current = [];
+        activeFuncionIdRef.current = null;
+        activeModuloIdRef.current = null;
+        setListFunciones([]);
+        setListSubFunciones([]);
+        rolJsonRef.current = [];
+        selectedModulosRef.current = [];
+        setSelectedRolId(null);
+        setActiveModuleIds([]);
+        setActiveFuncionIds([]);
+        setActiveSubFuncionIds([]);
+        setFormKey((prev) => prev + 1);
       },
 
       onLoadData: async (id: string | number) => {
@@ -397,6 +655,8 @@ const ConfigRoles: React.FC = () => {
     [listModules, listFunciones, isEditMode, existingConfigId],
   );
 
+  // ─── RENDER ──────────────────────────────────────────────────────────────────
+
   return (
     <>
       <FormBuilder<RolConfigRequest>
@@ -405,8 +665,8 @@ const ConfigRoles: React.FC = () => {
         handlers={formHandlers}
         redirectPath="/config/config-roles"
         successMessages={{
-          create: "Usuario registrado exitosamente",
-          update: "Usuario actualizado exitosamente",
+          create: "Rol configurado exitosamente",
+          update: "Rol actualizado exitosamente",
         }}
       />
     </>
